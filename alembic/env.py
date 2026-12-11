@@ -5,6 +5,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import merchdrop_api.models  # noqa: F401
 from alembic import context
 from merchdrop_api.core.config import settings
 from merchdrop_api.core.database import Base
