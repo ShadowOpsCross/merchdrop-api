@@ -1,7 +1,7 @@
 [project]
 name = "merchdrop-api"
 version = "0.1.0"
-description = "Add your description here"
+description = "High-concurrency e-commerce backend API for limited merch drops with pessimistic stock locking and idempotent webhook payments."
 readme = "README.md"
 authors = [
     { name = "ShadowOpsCross", email = "arsenii.sheverdin@gmail.com" }
@@ -31,6 +31,16 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.7",
 ]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+exclude = ["alembic"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008", "UP042"]

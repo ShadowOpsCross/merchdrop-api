@@ -16,3 +16,7 @@ class InsufficientStockError(MerchDropError):
 
 class InvalidOrderStateError(MerchDropError):
     """Неприпустима операція для поточного статусу замовлення або дропу."""
+
+
+class InvalidSignatureError(MerchDropError):
+    """Невалідний криптографічний підпис платіжного вебхука."""

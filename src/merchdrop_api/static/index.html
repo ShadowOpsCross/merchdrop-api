@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="uk" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MERCHDROP // Limited Storefront</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans antialiased">
+
+  <!-- Header -->
+  <header class="border-b border-zinc-800 bg-zinc-950/80 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="font-bold tracking-wider text-lg">MERCHDROP</span>
+        <span class="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-mono">API v1</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <a href="/docs" target="_blank"
+           class="text-xs text-zinc-400 hover:text-white border border-zinc-800 px-3 py-1.5 rounded-lg transition">
+          Swagger Docs ↗
+        </a>
+        <button onclick="seedDemoDrop()" id="seedBtn"
+                class="text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 rounded-lg transition">
+          + Завантажити Demo Drop
+        </button>
+        <button onclick="toggleCart()"
+                class="relative bg-white text-zinc-950 font-semibold text-sm px-4 py-1.5 rounded-lg hover:bg-zinc-200 transition">
+          Кошик (<span id="cartCount">0</span>)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 py-10">
+    <!-- Drop Banner -->
+    <div id="dropHeader" class="mb-10 p-6 rounded-2xl bg-gradient-to-r from-zinc-900 to-zinc-900/40 border border-zinc-800">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-mono uppercase tracking-widest text-emerald-400">Live Drop</span>
+          <h1 id="dropTitle" class="text-3xl font-extrabold mt-1 tracking-tight">Завантаження каталогу...</h1>
+          <p id="dropDesc" class="text-zinc-400 mt-1 text-sm max-w-2xl"></p>
+        </div>
+        <div class="text-right font-mono text-xs text-zinc-500">
+          <div>Захист від оверселінгу: <span class="text-zinc-300">SELECT ... FOR UPDATE</span></div>
+          <div>Вебхуки: <span class="text-zinc-300">HMAC-SHA256</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Products Grid -->
+    <div id="productsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+
+    <!-- Active Order / Payment Sandbox Panel -->
+    <div id="paymentPanel" class="hidden mt-12 p-6 rounded-2xl bg-zinc-900 border border-zinc-700">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+        <div>
+          <span class="text-xs font-mono text-amber-400 uppercase">Останнє створене замовлення</span>
+          <h2 class="text-xl font-bold mt-0.5">
+            Замовлення #<span id="orderIdLabel"></span> — <span id="orderTotalLabel"></span> ₴
+          </h2>
+          <p class="text-xs text-zinc-400 mt-1">
+            Товар зарезервовано на складі. Обери результат платіжного вебхука:
+          </p>
+        </div>
+        <div id="orderStatusBadge" class="px-3 py-1 rounded-full text-xs font-mono font-bold uppercase"></div>
+      </div>
+
+      <div id="paymentActions" class="mt-5 flex flex-wrap gap-3">
+        <button onclick="simulatePayment('succeeded')"
+                class="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-sm px-4 py-2 rounded-lg transition">
+          ✓ Оплатити успішно (Webhook Succeeded)
+        </button>
+        <button onclick="simulatePayment('failed')"
+                class="bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-semibold text-sm px-4 py-2 rounded-lg transition">
+          ✕ Відхилити оплату (Restock Inventory)
+        </button>
+        <button onclick="cancelOrderManual()"
+                class="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm px-4 py-2 rounded-lg transition">
+          Скасувати замовлення вручну
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Cart Drawer -->
+  <div id="cartDrawer" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden justify-end">
+    <div class="w-full max-w-md bg-zinc-900 border-l border-zinc-800 h-full flex flex-col justify-between p-6 overflow-y-auto">
+      <div>
+        <div class="flex items-center justify-between border-b border-zinc-800 pb-4">
+          <h2 class="text-lg font-bold">Твій кошик</h2>
+          <button onclick="toggleCart()" class="text-zinc-400 hover:text-white text-xl">&times;</button>
+        </div>
+        <div id="cartItems" class="mt-4 space-y-3"></div>
+      </div>
+
+      <form onsubmit="submitOrder(event)" class="mt-6 border-t border-zinc-800 pt-4 space-y-3">
+        <div class="flex justify-between text-base font-bold">
+          <span>Разом:</span>
+          <span><span id="cartTotal">0.00</span> ₴</span>
+        </div>
+
+        <input type="text" id="custName" required minlength="2" placeholder="Ім'я отримувача"
+       class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-zinc-600" />
+        <input type="email" id="custEmail" required placeholder="Email (напр. arsenii@example.com)"
+       class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-zinc-600" />
+        <input type="text" id="custAddress" required minlength="5" placeholder="Адреса доставки (Місто, відділення НП)"
+       class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-zinc-600" />
+
+        <div id="checkoutError" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800 p-2.5 rounded-lg"></div>
+
+        <button type="submit" id="submitOrderBtn"
+                class="w-full bg-white text-zinc-950 font-bold py-2.5 rounded-lg hover:bg-zinc-200 transition disabled:opacity-40">
+          Оформити замовлення
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let currentDrop = null;
+    let selectedVariants = {}; // productId -> variantId
+    let cart = []; // [{ variantId, productName, size, price, quantity }]
+    let activeOrderId = null;
+
+    async function loadCatalog() {
+      const listRes = await fetch('/api/v1/catalog/drops');
+      const drops = await listRes.json();
+
+      if (!drops.length) {
+        document.getElementById('dropTitle').textContent = 'Вітрина порожня';
+        document.getElementById('dropDesc').textContent = 'Натисни «+ Завантажити Demo Drop» у правому верхньому куті, щоб створити лімітовану колекцію.';
+        document.getElementById('productsGrid').innerHTML = '';
+        return;
+      }
+
+      const detailRes = await fetch(`/api/v1/catalog/drops/${drops[0].slug}`);
+      currentDrop = await detailRes.json();
+      renderDrop();
+    }
+
+    async function seedDemoDrop() {
+      const btn = document.getElementById('seedBtn');
+      btn.disabled = true;
+      btn.textContent = 'Створення...';
+      try {
+        await fetch('/api/v1/catalog/seed', { method: 'POST' });
+        await loadCatalog();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '+ Завантажити Demo Drop';
+      }
+    }
+
+    function renderDrop() {
+      document.getElementById('dropTitle').textContent = currentDrop.title;
+      document.getElementById('dropDesc').textContent = currentDrop.description || '';
+
+      const grid = document.getElementById('productsGrid');
+      grid.innerHTML = '';
+
+      currentDrop.products.forEach(product => {
+        if (!selectedVariants[product.id] && product.variants.length) {
+          const available = product.variants.find(v => v.stock_quantity > 0) || product.variants[0];
+          selectedVariants[product.id] = available.id;
+        }
+
+        const activeVar = product.variants.find(v => v.id === selectedVariants[product.id]);
+        const price = activeVar?.price_override || product.base_price;
+        const stock = activeVar ? activeVar.stock_quantity : 0;
+
+        const sizeButtons = product.variants.map(v => {
+          const isSelected = v.id === activeVar?.id;
+          const out = v.stock_quantity === 0;
+          return `
+            <button onclick="selectSize(${product.id}, ${v.id})"
+              class="px-2.5 py-1 text-xs font-mono rounded border transition ${
+                isSelected
+                  ? 'border-white bg-white text-zinc-950 font-bold'
+                  : out
+                    ? 'border-zinc-800 text-zinc-600 line-through'
+                    : 'border-zinc-700 text-zinc-300 hover:border-zinc-500'
+              }">
+              ${v.size}
+            </button>
+          `;
+        }).join('');
+
+        const stockBadge = stock === 0
+          ? `<span class="text-xs font-mono text-rose-400">SOLD OUT</span>`
+          : stock <= 2
+            ? `<span class="text-xs font-mono text-amber-400">Залишилось: ${stock} шт.</span>`
+            : `<span class="text-xs font-mono text-emerald-400">В наявності: ${stock} шт.</span>`;
+
+        const card = document.createElement('div');
+        card.className = 'bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden flex flex-col justify-between';
+        card.innerHTML = `
+          <div>
+            <div class="h-56 bg-zinc-800 overflow-hidden">
+              <img src="${product.image_url || 'https://placehold.co/600x400/18181b/71717a?text=MERCH'}"
+                   alt="${product.name}" class="w-full h-full object-cover" />
+            </div>
+            <div class="p-5">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-bold text-lg leading-snug">${product.name}</h3>
+                <span class="font-mono font-bold text-base shrink-0">${price} ₴</span>
+              </div>
+              <p class="text-xs text-zinc-400 mt-1.5">${product.description || ''}</p>
+            </div>
+          </div>
+
+          <div class="px-5 pb-5 pt-2 border-t border-zinc-800/70">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex gap-1.5 flex-wrap">${sizeButtons}</div>
+              ${stockBadge}
+            </div>
+            <button onclick="addToCart(${product.id})" ${stock === 0 ? 'disabled' : ''}
+              class="w-full py-2 rounded-xl text-sm font-semibold transition ${
+                stock === 0
+                  ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
+                  : 'bg-zinc-100 text-zinc-950 hover:bg-white'
+              }">
+              ${stock === 0 ? 'Немає в наявності' : 'Додати в кошик'}
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function selectSize(productId, variantId) {
+      selectedVariants[productId] = variantId;
+      renderDrop();
+    }
+
+    function addToCart(productId) {
+      const product = currentDrop.products.find(p => p.id === productId);
+      const variant = product.variants.find(v => v.id === selectedVariants[productId]);
+      if (!variant || variant.stock_quantity === 0) return;
+
+      const existing = cart.find(item => item.variantId === variant.id);
+      if (existing) {
+        if (existing.quantity < variant.stock_quantity) {
+          existing.quantity += 1;
+        }
+      } else {
+        cart.push({
+          variantId: variant.id,
+          productName: product.name,
+          size: variant.size,
+          price: parseFloat(variant.price_override || product.base_price),
+          quantity: 1,
+        });
+      }
+      updateCartUI();
+      toggleCart(true);
+    }
+
+    function removeFromCart(variantId) {
+      cart = cart.filter(i => i.variantId !== variantId);
+      updateCartUI();
+    }
+
+    function updateCartUI() {
+      const count = cart.reduce((acc, i) => acc + i.quantity, 0);
+      const total = cart.reduce((acc, i) => acc + i.price * i.quantity, 0);
+      document.getElementById('cartCount').textContent = count;
+      document.getElementById('cartTotal').textContent = total.toFixed(2);
+      document.getElementById('submitOrderBtn').disabled = cart.length === 0;
+
+      const container = document.getElementById('cartItems');
+      if (!cart.length) {
+        container.innerHTML = '<p class="text-sm text-zinc-500">Кошик порожній.</p>';
+        return;
+      }
+
+      container.innerHTML = cart.map(item => `
+        <div class="flex items-center justify-between bg-zinc-950 border border-zinc-800 p-3 rounded-xl">
+          <div>
+            <div class="text-sm font-semibold">${item.productName}</div>
+            <div class="text-xs text-zinc-400 font-mono">Розмір: ${item.size} &times; ${item.quantity} шт.</div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-sm font-mono">${(item.price * item.quantity).toFixed(2)} ₴</span>
+            <button onclick="removeFromCart(${item.variantId})" class="text-zinc-500 hover:text-rose-400 text-sm">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleCart(forceOpen = null) {
+      const drawer = document.getElementById('cartDrawer');
+      const shouldOpen = forceOpen !== null ? forceOpen : drawer.classList.contains('hidden');
+      drawer.classList.toggle('hidden', !shouldOpen);
+      drawer.classList.toggle('flex', shouldOpen);
+    }
+
+    async function submitOrder(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('checkoutError');
+      errBox.classList.add('hidden');
+
+      const payload = {
+        customer_name: document.getElementById('custName').value,
+        customer_email: document.getElementById('custEmail').value,
+        shipping_address: document.getElementById('custAddress').value,
+        items: cart.map(i => ({ variant_id: i.variantId, quantity: i.quantity })),
+      };
+
+      const res = await fetch('/api/v1/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = Array.isArray(data.detail)
+          ? data.detail.map(err => `${err.loc.slice(-1)[0]}: ${err.msg}`).join('; ')
+          : (data.detail || 'Помилка оформлення замовлення');
+        errBox.textContent = msg;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      cart = [];
+      updateCartUI();
+      toggleCart(false);
+      showOrderPanel(data);
+      await loadCatalog();
+    }
+
+    function showOrderPanel(order) {
+      activeOrderId = order.id;
+      const panel = document.getElementById('paymentPanel');
+      panel.classList.remove('hidden');
+
+      document.getElementById('orderIdLabel').textContent = order.id;
+      document.getElementById('orderTotalLabel').textContent = order.total_amount;
+
+      const badge = document.getElementById('orderStatusBadge');
+      const actions = document.getElementById('paymentActions');
+
+      if (order.status === 'pending') {
+        badge.textContent = 'PENDING PAYMENT';
+        badge.className = 'px-3 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300';
+        actions.classList.remove('hidden');
+      } else if (order.status === 'paid') {
+        badge.textContent = 'PAID ✓';
+        badge.className = 'px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300';
+        actions.classList.add('hidden');
+      } else {
+        badge.textContent = 'CANCELLED (RESTOCKED)';
+        badge.className = 'px-3 py-1 rounded-full text-xs font-mono font-bold bg-rose-500/20 text-rose-300';
+        actions.classList.add('hidden');
+      }
+    }
+
+    async function simulatePayment(outcome) {
+      if (!activeOrderId) return;
+      const res = await fetch(`/api/v1/payments/demo-simulate/${activeOrderId}?outcome=${outcome}`, {
+        method: 'POST',
+      });
+      const order = await res.json();
+      showOrderPanel(order);
+      await loadCatalog();
+    }
+
+    async function cancelOrderManual() {
+      if (!activeOrderId) return;
+      const res = await fetch(`/api/v1/orders/${activeOrderId}/cancel`, { method: 'POST' });
+      const order = await res.json();
+      showOrderPanel(order);
+      await loadCatalog();
+    }
+
+    updateCartUI();
+    loadCatalog();
+  </script>
+</body>
+</html>

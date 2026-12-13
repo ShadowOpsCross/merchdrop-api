@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
     DEBUG: bool = True
     DATABASE_URL: str
+    PAYMENT_WEBHOOK_SECRET: str = "whsec_merchdrop_dev_secret_key"
 
     model_config = SettingsConfigDict(
         env_file=".env",

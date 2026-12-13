@@ -85,21 +85,13 @@ class OrderService:
         await db.commit()
 
         # 6. Повертаємо збережене замовлення з підвантаженими позиціями
-        stmt_created = (
-            select(Order)
-            .where(Order.id == order.id)
-            .options(selectinload(Order.items))
-        )
+        stmt_created = select(Order).where(Order.id == order.id).options(selectinload(Order.items))
         created_result = await db.execute(stmt_created)
         return created_result.scalar_one()
 
     @staticmethod
     async def get_order_by_id(db: AsyncSession, order_id: int) -> Order:
-        stmt = (
-            select(Order)
-            .where(Order.id == order_id)
-            .options(selectinload(Order.items))
-        )
+        stmt = select(Order).where(Order.id == order_id).options(selectinload(Order.items))
         result = await db.execute(stmt)
         order = result.scalar_one_or_none()
         if order is None:

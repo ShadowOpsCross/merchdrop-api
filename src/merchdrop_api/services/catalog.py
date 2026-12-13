@@ -62,9 +62,7 @@ class CatalogService:
             ) from exc
 
         stmt = (
-            select(Product)
-            .where(Product.id == product.id)
-            .options(selectinload(Product.variants))
+            select(Product).where(Product.id == product.id).options(selectinload(Product.variants))
         )
         result = await db.execute(stmt)
         return result.scalar_one()
