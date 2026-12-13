@@ -32,7 +32,11 @@ class Order(Base):
     customer_name: Mapped[str] = mapped_column(String(120))
     shipping_address: Mapped[str] = mapped_column(Text)
     status: Mapped[OrderStatus] = mapped_column(
-        Enum(OrderStatus, name="order_status"),
+        Enum(
+            OrderStatus,
+            name="order_status",
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
         default=OrderStatus.PENDING,
         server_default=OrderStatus.PENDING.value,
     )

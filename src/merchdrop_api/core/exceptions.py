@@ -8,3 +8,11 @@ class NotFoundError(MerchDropError):
 
 class AlreadyExistsError(MerchDropError):
     """Конфлікт унікальності (slug, SKU або комбінація полів уже існує)."""
+
+
+class InsufficientStockError(MerchDropError):
+    """Недостатньо товару на складі для виконання замовлення."""
+
+
+class InvalidOrderStateError(MerchDropError):
+    """Неприпустима операція для поточного статусу замовлення або дропу."""
