@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import EmailStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from merchdrop_api.core.database import get_db
@@ -41,3 +42,10 @@ async def cancel_order(order_id: int, db: AsyncSession = Depends(get_db)) -> Ord
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except InvalidOrderStateError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+@router.get("", response_model=list[OrderRead])
+async def list_orders_by_email(
+    email: EmailStr,
+    db: AsyncSession = Depends(get_db),
+) -> list[Order]:
+    return await OrderService.get_orders_by_email(db=db, email=str(email))

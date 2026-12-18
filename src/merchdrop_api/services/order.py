@@ -97,3 +97,14 @@ class OrderService:
         if order is None:
             raise NotFoundError(f"Order with id={order_id} not found.")
         return order
+
+    @staticmethod
+    async def get_orders_by_email(db: AsyncSession, email: str) -> list[Order]:
+        stmt = (
+            select(Order)
+            .where(Order.customer_email == email)
+            .options(selectinload(Order.items))
+            .order_by(Order.created_at.desc())
+        )
+        result = await db.execute(stmt)
+        return list(result.scalars().all())
